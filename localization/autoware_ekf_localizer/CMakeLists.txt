@@ -2,6 +2,8 @@ cmake_minimum_required(VERSION 3.14)
 project(autoware_ekf_localizer)
 
 find_package(autoware_cmake REQUIRED)
+set(CMAKE_CXX_STANDARD 26)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
 autoware_package()
 
 find_package(Eigen3 REQUIRED)
