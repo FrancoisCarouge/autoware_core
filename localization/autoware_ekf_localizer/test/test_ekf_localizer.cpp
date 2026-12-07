@@ -215,33 +215,37 @@ TEST(TestEKFLocalizer, AccumulateDelayTime)
 // ---------------------------------------------------------------------------
 TEST(TestSimple1DFilter, InitAndUpdate)
 {
-  Simple1DFilter filter;
+  using mp_units::si::metre;
+  using mp_units::si::second;
+  Simple1DFilter<metre> filter;
   // Before init, update() must initialize from the first observation.
-  filter.update(5.0, 2.0, 0.1);
-  EXPECT_DOUBLE_EQ(filter.get_x(), 5.0);
-  EXPECT_DOUBLE_EQ(filter.get_var(), 2.0);
+  filter.update(5.0 * metre, 2.0 * metre * metre, 0.1 * second);
+  EXPECT_DOUBLE_EQ(filter.get_x().numerical_value_in(metre), 5.0);
+  EXPECT_DOUBLE_EQ(filter.get_var().numerical_value_in(metre * metre), 2.0);
 
   // A subsequent update performs the Kalman blend.
   // With proc_var = 0, var stays 2.0 during prediction.
   // kalman_gain = var / (var + obs_var) = 2 / (2 + 2) = 0.5.
   // x = 5 + 0.5 * (7 - 5) = 6.0; var = (1 - 0.5) * 2 = 1.0.
-  filter.update(7.0, 2.0, 0.1);
-  EXPECT_DOUBLE_EQ(filter.get_x(), 6.0);
-  EXPECT_DOUBLE_EQ(filter.get_var(), 1.0);
+  filter.update(7.0 * metre, 2.0 * metre * metre, 0.1 * second);
+  EXPECT_DOUBLE_EQ(filter.get_x().numerical_value_in(metre), 6.0);
+  EXPECT_DOUBLE_EQ(filter.get_var().numerical_value_in(metre * metre), 1.0);
 }
 
 TEST(TestSimple1DFilter, ProcessVarianceInflatesPrediction)
 {
-  Simple1DFilter filter;
-  filter.set_proc_var(4.0);  // proc_var_x_c_
-  filter.init(0.0, 1.0);     // x_ = 0, var_ = 1.0
+  using mp_units::si::metre;
+  using mp_units::si::second;
+  Simple1DFilter<metre> filter;
+  filter.set_proc_var(4.0 * metre * metre / (second * second));  // proc_var_x_c_
+  filter.init(0.0 * metre, 1.0 * metre * metre);                 // x_ = 0, var_ = 1.0
 
   // Prediction step: proc_var_x_d = 4.0 * dt^2 = 4.0 * 0.25 = 1.0; var = 1.0 + 1.0 = 2.0.
   // Update step: kalman_gain = 2 / (2 + 2) = 0.5; x = 0 + 0.5 * (10 - 0) = 5.0;
   // var = (1 - 0.5) * 2 = 1.0.
-  filter.update(10.0, 2.0, 0.5);
-  EXPECT_DOUBLE_EQ(filter.get_x(), 5.0);
-  EXPECT_DOUBLE_EQ(filter.get_var(), 1.0);
+  filter.update(10.0 * metre, 2.0 * metre * metre, 0.5 * second);
+  EXPECT_DOUBLE_EQ(filter.get_x().numerical_value_in(metre), 5.0);
+  EXPECT_DOUBLE_EQ(filter.get_var().numerical_value_in(metre * metre), 1.0);
 }
 
 // ---------------------------------------------------------------------------

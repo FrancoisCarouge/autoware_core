@@ -65,9 +65,17 @@ EKFLocalizer::EKFLocalizer(const HyperParameters & params)
   p(IDX::WZ, IDX::WZ) = 50.0;    // for wz
 
   kalman_filter_.init(x, p, static_cast<int>(params_.extend_state_step));
-  z_filter_.set_proc_var(params_.z_filter_proc_dev * params_.z_filter_proc_dev);
-  roll_filter_.set_proc_var(params_.roll_filter_proc_dev * params_.roll_filter_proc_dev);
-  pitch_filter_.set_proc_var(params_.pitch_filter_proc_dev * params_.pitch_filter_proc_dev);
+  {
+    using mp_units::si::metre;
+    using mp_units::si::radian;
+    using mp_units::si::second;
+    const auto z_dev = params_.z_filter_proc_dev * (metre / second);
+    const auto roll_dev = params_.roll_filter_proc_dev * (radian / second);
+    const auto pitch_dev = params_.pitch_filter_proc_dev * (radian / second);
+    z_filter_.set_proc_var(z_dev * z_dev);
+    roll_filter_.set_proc_var(roll_dev * roll_dev);
+    pitch_filter_.set_proc_var(pitch_dev * pitch_dev);
+  }
 }
 
 void EKFLocalizer::push_pose(const std::shared_ptr<const PoseWithCovariance> & pose)
@@ -401,18 +409,20 @@ void EKFLocalizer::initialize(
   const double roll_var = initial_pose.pose.covariance[COV_IDX::ROLL_ROLL];
   const double pitch_var = initial_pose.pose.covariance[COV_IDX::PITCH_PITCH];
 
-  z_filter_.init(z, z_var);
-  roll_filter_.init(rpy.x, roll_var);
-  pitch_filter_.init(rpy.y, pitch_var);
+  using mp_units::si::metre;
+  using mp_units::si::radian;
+  z_filter_.init(z * metre, z_var * metre * metre);
+  roll_filter_.init(rpy.x * radian, roll_var * radian * radian);
+  pitch_filter_.init(rpy.y * radian, pitch_var * radian * radian);
 
   is_set_initialpose_ = true;
 }
 
 geometry_msgs::msg::PoseStamped EKFLocalizer::get_current_pose(bool get_biased_yaw) const
 {
-  const double z = z_filter_.get_x();
-  const double roll = roll_filter_.get_x();
-  const double pitch = pitch_filter_.get_x();
+  const double z = z_filter_.get_x().numerical_value_in(mp_units::si::metre);
+  const double roll = roll_filter_.get_x().numerical_value_in(mp_units::si::radian);
+  const double pitch = pitch_filter_.get_x().numerical_value_in(mp_units::si::radian);
 
   const double x = kalman_filter_.getXelement(IDX::X);
   const double y = kalman_filter_.getXelement(IDX::Y);
@@ -454,9 +464,11 @@ std::array<double, 36> EKFLocalizer::get_current_pose_covariance() const
     ekf_covariance_to_pose_message_covariance(kalman_filter_.getLatestP());
 
   using COV_IDX = autoware_utils_geometry::xyzrpy_covariance_index::XYZRPY_COV_IDX;
-  cov[COV_IDX::Z_Z] = z_filter_.get_var();
-  cov[COV_IDX::ROLL_ROLL] = roll_filter_.get_var();
-  cov[COV_IDX::PITCH_PITCH] = pitch_filter_.get_var();
+  using mp_units::si::metre;
+  using mp_units::si::radian;
+  cov[COV_IDX::Z_Z] = z_filter_.get_var().numerical_value_in(metre * metre);
+  cov[COV_IDX::ROLL_ROLL] = roll_filter_.get_var().numerical_value_in(radian * radian);
+  cov[COV_IDX::PITCH_PITCH] = pitch_filter_.get_var().numerical_value_in(radian * radian);
 
   return cov;
 }
@@ -786,9 +798,12 @@ void EKFLocalizer::update_simple_1d_filters(
   double pitch_var =
     pose.pose.covariance[COV_IDX::PITCH_PITCH] * static_cast<double>(smoothing_step);
 
-  z_filter_.update(z, z_var, ekf_dt_);
-  roll_filter_.update(rpy.x, roll_var, ekf_dt_);
-  pitch_filter_.update(rpy.y, pitch_var, ekf_dt_);
+  using mp_units::si::metre;
+  using mp_units::si::radian;
+  const auto dt = ekf_dt_ * mp_units::si::second;
+  z_filter_.update(z * metre, z_var * metre * metre, dt);
+  roll_filter_.update(rpy.x * radian, roll_var * radian * radian, dt);
+  pitch_filter_.update(rpy.y * radian, pitch_var * radian * radian, dt);
 }
 
 }  // namespace autoware::ekf_localizer

@@ -17,6 +17,7 @@
 
 #include "utils/aged_object_queue.hpp"
 #include "utils/hyper_parameters.hpp"
+#include "utils/simple_1d_filter.hpp"
 #include "utils/state_index.hpp"
 
 #include <autoware/kalman_filter/kalman_filter.hpp>
@@ -97,52 +98,6 @@ struct EKFUpdateResult
   std::vector<std::string> debug_logs;
 };
 
-class Simple1DFilter
-{
-public:
-  Simple1DFilter()
-  {
-    initialized_ = false;
-    x_ = 0;
-    var_ = 1e9;
-    proc_var_x_c_ = 0.0;
-  };
-
-  void init(const double init_obs, const double obs_var)
-  {
-    x_ = init_obs;
-    var_ = obs_var;
-    initialized_ = true;
-  };
-
-  void update(const double obs, const double obs_var, const double dt)
-  {
-    if (!initialized_) {
-      init(obs, obs_var);
-      return;
-    }
-
-    // Prediction step (current variance)
-    double proc_var_x_d = proc_var_x_c_ * dt * dt;
-    var_ = var_ + proc_var_x_d;
-
-    // Update step
-    double kalman_gain = var_ / (var_ + obs_var);
-    x_ = x_ + kalman_gain * (obs - x_);
-    var_ = (1 - kalman_gain) * var_;
-  };
-
-  void set_proc_var(const double proc_var) { proc_var_x_c_ = proc_var; }
-  [[nodiscard]] double get_x() const { return x_; }
-  [[nodiscard]] double get_var() const { return var_; }
-
-private:
-  bool initialized_;
-  double x_;
-  double var_;
-  double proc_var_x_c_;
-};
-
 class EKFLocalizer
 {
 public:
@@ -194,9 +149,9 @@ private:
   std::vector<double> accumulated_delay_times_;
   const HyperParameters params_;
 
-  Simple1DFilter z_filter_;
-  Simple1DFilter roll_filter_;
-  Simple1DFilter pitch_filter_;
+  Simple1DFilter<mp_units::si::metre> z_filter_;
+  Simple1DFilter<mp_units::si::radian> roll_filter_;
+  Simple1DFilter<mp_units::si::radian> pitch_filter_;
 
   /**
    * @brief last angular velocity for compensating rph with delay

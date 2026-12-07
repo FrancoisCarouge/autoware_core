@@ -7,6 +7,8 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 autoware_package()
 
 find_package(Eigen3 REQUIRED)
+find_package(fcarouge-kalman REQUIRED)
+find_package(mp-units REQUIRED)
 find_package(autoware_agnocast_wrapper REQUIRED)
 
 include_directories(
@@ -42,7 +44,7 @@ autoware_agnocast_wrapper_register_node(${PROJECT_NAME}
   ROS2_EXECUTOR SingleThreadedExecutor
 )
 
-target_link_libraries(${PROJECT_NAME} Eigen3::Eigen fmt::fmt)
+target_link_libraries(${PROJECT_NAME} Eigen3::Eigen fmt::fmt fcarouge-kalman::kalman mp-units::mp-units)
 
 function(add_testcase filepath)
   get_filename_component(filename ${filepath} NAME)
