@@ -16,6 +16,8 @@
 
 #include <gtest/gtest.h>
 
+#include <cmath>
+
 namespace autoware::ekf_localizer
 {
 
@@ -24,19 +26,21 @@ constexpr double tolerance = 1e-8;
 TEST(squared_mahalanobis, SmokeTest)
 {
   {
-    Eigen::Vector2d x(0, 1);
-    Eigen::Vector2d y(3, 2);
-    Eigen::Matrix2d c;
-    c << 10, 0, 0, 10;
+    const auto x = typed::from_values<TwistMeasurement>(0, 1);
+    const auto y = typed::from_values<TwistMeasurement>(3, 2);
+    TwistMeasurementCovariance c{};
+    typed::set<0, 0>(c, 10);
+    typed::set<1, 1>(c, 10);
 
     EXPECT_NEAR(squared_mahalanobis(x, y, c), 1.0, tolerance);
   }
 
   {
-    Eigen::Vector2d x(4, 1);
-    Eigen::Vector2d y(1, 5);
-    Eigen::Matrix2d c;
-    c << 5, 0, 0, 5;
+    const auto x = typed::from_values<TwistMeasurement>(4, 1);
+    const auto y = typed::from_values<TwistMeasurement>(1, 5);
+    TwistMeasurementCovariance c{};
+    typed::set<0, 0>(c, 5);
+    typed::set<1, 1>(c, 5);
 
     EXPECT_NEAR(squared_mahalanobis(x, y, c), 5.0, tolerance);
   }
@@ -45,19 +49,21 @@ TEST(squared_mahalanobis, SmokeTest)
 TEST(mahalanobis, SmokeTest)
 {
   {
-    Eigen::Vector2d x(0, 1);
-    Eigen::Vector2d y(3, 2);
-    Eigen::Matrix2d c;
-    c << 10, 0, 0, 10;
+    const auto x = typed::from_values<TwistMeasurement>(0, 1);
+    const auto y = typed::from_values<TwistMeasurement>(3, 2);
+    TwistMeasurementCovariance c{};
+    typed::set<0, 0>(c, 10);
+    typed::set<1, 1>(c, 10);
 
     EXPECT_NEAR(mahalanobis(x, y, c), 1.0, tolerance);
   }
 
   {
-    Eigen::Vector2d x(4, 1);
-    Eigen::Vector2d y(1, 5);
-    Eigen::Matrix2d c;
-    c << 5, 0, 0, 5;
+    const auto x = typed::from_values<TwistMeasurement>(4, 1);
+    const auto y = typed::from_values<TwistMeasurement>(1, 5);
+    TwistMeasurementCovariance c{};
+    typed::set<0, 0>(c, 5);
+    typed::set<1, 1>(c, 5);
 
     EXPECT_NEAR(mahalanobis(x, y, c), std::sqrt(5.0), tolerance);
   }

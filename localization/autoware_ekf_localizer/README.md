@@ -169,6 +169,8 @@ The measurement time delay is handled by an augmented state [1] (See, Section 7.
 
 Note that, although the dimension gets larger since the analytical expansion can be applied based on the specific structures of the augmented states, the computational complexity does not significantly change.
 
+The number of delay steps is fixed when the EKF is built (`EKFLocalizer::extend_state_steps`, 50), and `extend_state_step` must equal it. The augmented state and its covariance are held as blocks of the 6-element state, typed with their units (`src/utils/time_delay_filter.hpp`): the prediction shifts the blocks and propagates the newest, an update observes the block of its delay step.
+
 ## Test Result with Autoware NDT
 
 <p align="center">

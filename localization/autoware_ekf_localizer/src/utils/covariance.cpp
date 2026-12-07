@@ -23,33 +23,33 @@ namespace autoware::ekf_localizer
 
 using COV_IDX = autoware_utils_geometry::xyzrpy_covariance_index::XYZRPY_COV_IDX;
 
-std::array<double, 36> ekf_covariance_to_pose_message_covariance(const Matrix6d & P)
+std::array<double, 36> ekf_covariance_to_pose_message_covariance(const StateCovariance & P)
 {
   std::array<double, 36> covariance{};
   covariance.fill(0.);
 
-  covariance[COV_IDX::X_X] = P(IDX::X, IDX::X);
-  covariance[COV_IDX::X_Y] = P(IDX::X, IDX::Y);
-  covariance[COV_IDX::X_YAW] = P(IDX::X, IDX::YAW);
-  covariance[COV_IDX::Y_X] = P(IDX::Y, IDX::X);
-  covariance[COV_IDX::Y_Y] = P(IDX::Y, IDX::Y);
-  covariance[COV_IDX::Y_YAW] = P(IDX::Y, IDX::YAW);
-  covariance[COV_IDX::YAW_X] = P(IDX::YAW, IDX::X);
-  covariance[COV_IDX::YAW_Y] = P(IDX::YAW, IDX::Y);
-  covariance[COV_IDX::YAW_YAW] = P(IDX::YAW, IDX::YAW);
+  covariance[COV_IDX::X_X] = typed::get<IDX::X, IDX::X>(P);
+  covariance[COV_IDX::X_Y] = typed::get<IDX::X, IDX::Y>(P);
+  covariance[COV_IDX::X_YAW] = typed::get<IDX::X, IDX::YAW>(P);
+  covariance[COV_IDX::Y_X] = typed::get<IDX::Y, IDX::X>(P);
+  covariance[COV_IDX::Y_Y] = typed::get<IDX::Y, IDX::Y>(P);
+  covariance[COV_IDX::Y_YAW] = typed::get<IDX::Y, IDX::YAW>(P);
+  covariance[COV_IDX::YAW_X] = typed::get<IDX::YAW, IDX::X>(P);
+  covariance[COV_IDX::YAW_Y] = typed::get<IDX::YAW, IDX::Y>(P);
+  covariance[COV_IDX::YAW_YAW] = typed::get<IDX::YAW, IDX::YAW>(P);
 
   return covariance;
 }
 
-std::array<double, 36> ekf_covariance_to_twist_message_covariance(const Matrix6d & P)
+std::array<double, 36> ekf_covariance_to_twist_message_covariance(const StateCovariance & P)
 {
   std::array<double, 36> covariance{};
   covariance.fill(0.);
 
-  covariance[COV_IDX::X_X] = P(IDX::VX, IDX::VX);
-  covariance[COV_IDX::X_YAW] = P(IDX::VX, IDX::WZ);
-  covariance[COV_IDX::YAW_X] = P(IDX::WZ, IDX::VX);
-  covariance[COV_IDX::YAW_YAW] = P(IDX::WZ, IDX::WZ);
+  covariance[COV_IDX::X_X] = typed::get<IDX::VX, IDX::VX>(P);
+  covariance[COV_IDX::X_YAW] = typed::get<IDX::VX, IDX::WZ>(P);
+  covariance[COV_IDX::YAW_X] = typed::get<IDX::WZ, IDX::VX>(P);
+  covariance[COV_IDX::YAW_YAW] = typed::get<IDX::WZ, IDX::WZ>(P);
 
   return covariance;
 }

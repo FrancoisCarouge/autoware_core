@@ -20,8 +20,9 @@
 namespace autoware::ekf_localizer
 {
 
-std::array<double, 36> ekf_covariance_to_pose_message_covariance(const Matrix6d & P);
-std::array<double, 36> ekf_covariance_to_twist_message_covariance(const Matrix6d & P);
+std::array<double, 36> ekf_covariance_to_pose_message_covariance(const StateCovariance & P);
+std::array<double, 36> ekf_covariance_to_twist_message_covariance(
+  const StateCovariance & P);
 
 }  // namespace autoware::ekf_localizer
 

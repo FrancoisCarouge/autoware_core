@@ -22,16 +22,16 @@ namespace autoware::ekf_localizer
 TEST(EKFCovarianceToPoseMessageCovariance, SmokeTest)
 {
   {
-    Matrix6d p = Matrix6d::Zero();
-    p(0, 0) = 1.;
-    p(0, 1) = 2.;
-    p(0, 2) = 3.;
-    p(1, 0) = 4.;
-    p(1, 1) = 5.;
-    p(1, 2) = 6.;
-    p(2, 0) = 7.;
-    p(2, 1) = 8.;
-    p(2, 2) = 9.;
+    StateCovariance p{};
+    typed::set<0, 0>(p, 1.);
+    typed::set<0, 1>(p, 2.);
+    typed::set<0, 2>(p, 3.);
+    typed::set<1, 0>(p, 4.);
+    typed::set<1, 1>(p, 5.);
+    typed::set<1, 2>(p, 6.);
+    typed::set<2, 0>(p, 7.);
+    typed::set<2, 1>(p, 8.);
+    typed::set<2, 2>(p, 9.);
 
     std::array<double, 36> covariance = ekf_covariance_to_pose_message_covariance(p);
     EXPECT_EQ(covariance[0], 1.);
@@ -47,7 +47,7 @@ TEST(EKFCovarianceToPoseMessageCovariance, SmokeTest)
 
   // ensure other elements are zero
   {
-    Matrix6d p = Matrix6d::Zero();
+    StateCovariance p{};
     std::array<double, 36> covariance = ekf_covariance_to_pose_message_covariance(p);
     for (double e : covariance) {
       EXPECT_EQ(e, 0.);
@@ -58,11 +58,11 @@ TEST(EKFCovarianceToPoseMessageCovariance, SmokeTest)
 TEST(EKFCovarianceToTwistMessageCovariance, SmokeTest)
 {
   {
-    Matrix6d p = Matrix6d::Zero();
-    p(4, 4) = 1.;
-    p(4, 5) = 2.;
-    p(5, 4) = 3.;
-    p(5, 5) = 4.;
+    StateCovariance p{};
+    typed::set<4, 4>(p, 1.);
+    typed::set<4, 5>(p, 2.);
+    typed::set<5, 4>(p, 3.);
+    typed::set<5, 5>(p, 4.);
 
     std::array<double, 36> covariance = ekf_covariance_to_twist_message_covariance(p);
     EXPECT_EQ(covariance[0], 1.);
@@ -73,7 +73,7 @@ TEST(EKFCovarianceToTwistMessageCovariance, SmokeTest)
 
   // ensure other elements are zero
   {
-    Matrix6d p = Matrix6d::Zero();
+    StateCovariance p{};
     std::array<double, 36> covariance = ekf_covariance_to_twist_message_covariance(p);
     for (double e : covariance) {
       EXPECT_EQ(e, 0.);

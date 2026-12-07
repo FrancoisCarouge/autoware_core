@@ -15,21 +15,32 @@
 #ifndef UTILS__NUMERIC_HPP_
 #define UTILS__NUMERIC_HPP_
 
-#include <Eigen/Core>
-
 #include <cmath>
 
 namespace autoware::ekf_localizer
 {
 
-inline bool has_inf(const Eigen::MatrixXd & v)
+// Whether a typed vector or matrix holds an infinite, or a NaN, element
+template <typename Typed>
+bool has_inf(const Typed & v)
 {
-  return v.array().isInf().any();
+  for (const double value : v.data().data()) {
+    if (std::isinf(value)) {
+      return true;
+    }
+  }
+  return false;
 }
 
-inline bool has_nan(const Eigen::MatrixXd & v)
+template <typename Typed>
+bool has_nan(const Typed & v)
 {
-  return v.array().isNaN().any();
+  for (const double value : v.data().data()) {
+    if (std::isnan(value)) {
+      return true;
+    }
+  }
+  return false;
 }
 
 }  // namespace autoware::ekf_localizer

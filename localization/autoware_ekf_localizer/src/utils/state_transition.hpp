@@ -16,15 +16,18 @@
 #define UTILS__STATE_TRANSITION_HPP_
 
 #include "matrix_types.hpp"
+#include "state_index.hpp"
 
 namespace autoware::ekf_localizer
 {
 
 double normalize_yaw(const double & yaw);
-Vector6d predict_next_state(const Vector6d & X_curr, const double dt);
-Matrix6d create_state_transition_matrix(const Vector6d & X_curr, const double dt);
-Matrix6d process_noise_covariance(
-  const double proc_cov_yaw_d, const double proc_cov_vx_d, const double proc_cov_wz_d);
+State predict_next_state(const State & X_curr, const typed::Duration dt);
+StateTransition create_state_transition_matrix(const State & X_curr, const typed::Duration dt);
+StateCovariance process_noise_covariance(
+  const typed::Element<StateCovariance, IDX::YAW, IDX::YAW> proc_cov_yaw_d,
+  const typed::Element<StateCovariance, IDX::VX, IDX::VX> proc_cov_vx_d,
+  const typed::Element<StateCovariance, IDX::WZ, IDX::WZ> proc_cov_wz_d);
 
 }  // namespace autoware::ekf_localizer
 

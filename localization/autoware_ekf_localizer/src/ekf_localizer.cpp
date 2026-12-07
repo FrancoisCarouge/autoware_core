@@ -36,35 +36,64 @@
 #include <cmath>
 #include <limits>
 #include <memory>
+#include <stdexcept>
+#include <string>
 #include <utility>
 #include <vector>
 
 namespace autoware::ekf_localizer
 {
 
+namespace
+{
+// The numerical values of a typed vector, each in its own unit, for the debug output
+template <typename Typed>
+std::string values_string(const Typed & typed)
+{
+  std::string result;
+  for (const double value : typed.data().data()) {
+    result += fmt::format(" {}", value);
+  }
+  return result;
+}
+
+// A variance of an element of the state, from its value in its own unit
+template <std::size_t Index>
+typed::Element<StateCovariance, Index, Index> state_variance(const double value)
+{
+  return value * typed::Element<StateCovariance, Index, Index>::reference;
+}
+}  // namespace
+
 // clang-format off
-#define DEBUG_PRINT_MAT(X) {if (params_.show_debug_info) {std::cout << #X << ": " << X << std::endl;}} // NOLINT
+#define DEBUG_PRINT_MAT(X) {if (params_.show_debug_info) {std::cout << #X << ":" << values_string(X) << std::endl;}} // NOLINT
 // clang-format on
 
 EKFLocalizer::EKFLocalizer(const HyperParameters & params)
-: dim_x_(6),  // x, y, yaw, yaw_bias, vx, wz
-  accumulated_delay_times_(params.extend_state_step, 1.0E15),
+: accumulated_delay_times_(params.extend_state_step, 1.0E15),
   params_(params),
   last_angular_velocity_(0.0, 0.0, 0.0),
   ekf_dt_(0.0),
   pose_queue_(params.pose_smoothing_steps, params.max_pose_queue_size),
   twist_queue_(params.twist_smoothing_steps, params.max_twist_queue_size)
 {
-  Eigen::MatrixXd x = Eigen::MatrixXd::Zero(dim_x_, 1);
-  Eigen::MatrixXd p = Eigen::MatrixXd::Identity(dim_x_, dim_x_) * 1.0E15;  // for x & y
-  p(IDX::YAW, IDX::YAW) = 50.0;                                            // for yaw
-  if (params_.enable_yaw_bias_estimation) {
-    p(IDX::YAWB, IDX::YAWB) = 50.0;  // for yaw bias
+  if (params_.extend_state_step != extend_state_steps) {
+    throw std::invalid_argument(fmt::format(
+      "extend_state_step is {}, but the EKF is built for {} delay steps.",
+      params_.extend_state_step, extend_state_steps));
   }
-  p(IDX::VX, IDX::VX) = 1000.0;  // for vx
-  p(IDX::WZ, IDX::WZ) = 50.0;    // for wz
 
-  kalman_filter_.init(x, p, static_cast<int>(params_.extend_state_step));
+  const State x{};
+  StateCovariance p{};
+  typed::set<IDX::X, IDX::X>(p, 1.0E15);  // for x & y
+  typed::set<IDX::Y, IDX::Y>(p, 1.0E15);
+  typed::set<IDX::YAW, IDX::YAW>(p, 50.0);  // for yaw
+  typed::set<IDX::YAWB, IDX::YAWB>(
+    p, params_.enable_yaw_bias_estimation ? 50.0 : 1.0E15);  // for yaw bias
+  typed::set<IDX::VX, IDX::VX>(p, 1000.0);                   // for vx
+  typed::set<IDX::WZ, IDX::WZ>(p, 50.0);                     // for wz
+
+  kalman_filter_.init(x, p);
   {
     using mp_units::si::metre;
     using mp_units::si::radian;
@@ -377,29 +406,25 @@ EKFUpdateResult EKFLocalizer::update_step(const rclcpp::Time & t_curr)
 void EKFLocalizer::initialize(
   const PoseWithCovariance & initial_pose, const geometry_msgs::msg::TransformStamped & transform)
 {
-  Eigen::MatrixXd x(dim_x_, 1);
-  Eigen::MatrixXd p = Eigen::MatrixXd::Zero(dim_x_, dim_x_);
+  const State x = typed::from_values<State>(
+    initial_pose.pose.pose.position.x + transform.transform.translation.x,
+    initial_pose.pose.pose.position.y + transform.transform.translation.y,
+    tf2::getYaw(initial_pose.pose.pose.orientation) + tf2::getYaw(transform.transform.rotation),
+    0.0, 0.0, 0.0);
 
-  x(IDX::X) = initial_pose.pose.pose.position.x + transform.transform.translation.x;
-  x(IDX::Y) = initial_pose.pose.pose.position.y + transform.transform.translation.y;
-  x(IDX::YAW) =
-    tf2::getYaw(initial_pose.pose.pose.orientation) + tf2::getYaw(transform.transform.rotation);
-  x(IDX::YAWB) = 0.0;
-  x(IDX::VX) = 0.0;
-  x(IDX::WZ) = 0.0;
-
+  StateCovariance p{};
   using COV_IDX = autoware_utils_geometry::xyzrpy_covariance_index::XYZRPY_COV_IDX;
-  p(IDX::X, IDX::X) = initial_pose.pose.covariance[COV_IDX::X_X];
-  p(IDX::Y, IDX::Y) = initial_pose.pose.covariance[COV_IDX::Y_Y];
-  p(IDX::YAW, IDX::YAW) = initial_pose.pose.covariance[COV_IDX::YAW_YAW];
+  typed::set<IDX::X, IDX::X>(p, initial_pose.pose.covariance[COV_IDX::X_X]);
+  typed::set<IDX::Y, IDX::Y>(p, initial_pose.pose.covariance[COV_IDX::Y_Y]);
+  typed::set<IDX::YAW, IDX::YAW>(p, initial_pose.pose.covariance[COV_IDX::YAW_YAW]);
 
   if (params_.enable_yaw_bias_estimation) {
-    p(IDX::YAWB, IDX::YAWB) = 0.0001;
+    typed::set<IDX::YAWB, IDX::YAWB>(p, 0.0001);
   }
-  p(IDX::VX, IDX::VX) = 0.01;
-  p(IDX::WZ, IDX::WZ) = 0.01;
+  typed::set<IDX::VX, IDX::VX>(p, 0.01);
+  typed::set<IDX::WZ, IDX::WZ>(p, 0.01);
 
-  kalman_filter_.init(x, p, static_cast<int>(params_.extend_state_step));
+  kalman_filter_.init(x, p);
 
   const double z = initial_pose.pose.pose.position.z;
 
@@ -424,15 +449,15 @@ geometry_msgs::msg::PoseStamped EKFLocalizer::get_current_pose(bool get_biased_y
   const double roll = roll_filter_.get_x().numerical_value_in(mp_units::si::radian);
   const double pitch = pitch_filter_.get_x().numerical_value_in(mp_units::si::radian);
 
-  const double x = kalman_filter_.getXelement(IDX::X);
-  const double y = kalman_filter_.getXelement(IDX::Y);
+  const double x = typed::get<IDX::X>(kalman_filter_.x());
+  const double y = typed::get<IDX::Y>(kalman_filter_.x());
   /*
-    getXelement(IDX::YAW) is surely `biased_yaw`.
+    the yaw of the state is surely `biased_yaw`.
     Please note how `yaw` and `yaw_bias` are used in the state transition model and
     how the observed pose is handled in the measurement pose update.
   */
-  const double biased_yaw = kalman_filter_.getXelement(IDX::YAW);
-  const double yaw_bias = kalman_filter_.getXelement(IDX::YAWB);
+  const double biased_yaw = typed::get<IDX::YAW>(kalman_filter_.x());
+  const double yaw_bias = typed::get<IDX::YAWB>(kalman_filter_.x());
   const double yaw = biased_yaw + yaw_bias;
 
   Pose current_ekf_pose;
@@ -449,8 +474,8 @@ geometry_msgs::msg::PoseStamped EKFLocalizer::get_current_pose(bool get_biased_y
 
 geometry_msgs::msg::TwistStamped EKFLocalizer::get_current_twist() const
 {
-  const double vx = kalman_filter_.getXelement(IDX::VX);
-  const double wz = kalman_filter_.getXelement(IDX::WZ);
+  const double vx = typed::get<IDX::VX>(kalman_filter_.x());
+  const double wz = typed::get<IDX::WZ>(kalman_filter_.x());
 
   Twist current_ekf_twist;
   current_ekf_twist.twist.linear.x = vx;
@@ -461,7 +486,7 @@ geometry_msgs::msg::TwistStamped EKFLocalizer::get_current_twist() const
 std::array<double, 36> EKFLocalizer::get_current_pose_covariance() const
 {
   std::array<double, 36> cov =
-    ekf_covariance_to_pose_message_covariance(kalman_filter_.getLatestP());
+    ekf_covariance_to_pose_message_covariance(kalman_filter_.p());
 
   using COV_IDX = autoware_utils_geometry::xyzrpy_covariance_index::XYZRPY_COV_IDX;
   using mp_units::si::metre;
@@ -475,12 +500,12 @@ std::array<double, 36> EKFLocalizer::get_current_pose_covariance() const
 
 std::array<double, 36> EKFLocalizer::get_current_twist_covariance() const
 {
-  return ekf_covariance_to_twist_message_covariance(kalman_filter_.getLatestP());
+  return ekf_covariance_to_twist_message_covariance(kalman_filter_.p());
 }
 
 double EKFLocalizer::get_yaw_bias() const
 {
-  return kalman_filter_.getLatestX()(IDX::YAWB);
+  return typed::get<IDX::YAWB>(kalman_filter_.x());
 }
 
 size_t EKFLocalizer::find_closest_delay_time_index(double target_value) const
@@ -533,21 +558,21 @@ void EKFLocalizer::accumulate_delay_time(const double dt)
   }
 }
 
-void EKFLocalizer::predict_with_delay(const double dt, std::vector<CoreWarning> & warnings_out)
+void EKFLocalizer::predict_with_delay(
+  const double dt, [[maybe_unused]] std::vector<CoreWarning> & warnings_out)
 {
-  const Vector6d x_curr = kalman_filter_.getLatestX();
+  const State x_curr = kalman_filter_.x();
 
-  const double proc_cov_vx_d = std::pow(params_.proc_stddev_vx_c * dt, 2.0);
-  const double proc_cov_wz_d = std::pow(params_.proc_stddev_wz_c * dt, 2.0);
-  const double proc_cov_yaw_d = std::pow(params_.proc_stddev_yaw_c * dt, 2.0);
+  const auto proc_cov_vx_d = state_variance<IDX::VX>(std::pow(params_.proc_stddev_vx_c * dt, 2.0));
+  const auto proc_cov_wz_d = state_variance<IDX::WZ>(std::pow(params_.proc_stddev_wz_c * dt, 2.0));
+  const auto proc_cov_yaw_d =
+    state_variance<IDX::YAW>(std::pow(params_.proc_stddev_yaw_c * dt, 2.0));
 
-  const Vector6d x_next = predict_next_state(x_curr, dt);
-  const Matrix6d a = create_state_transition_matrix(x_curr, dt);
-  const Matrix6d q = process_noise_covariance(proc_cov_yaw_d, proc_cov_vx_d, proc_cov_wz_d);
-  if (!kalman_filter_.predictWithDelay(x_next, a, q)) {
-    warnings_out.push_back({"Kalman filter prediction failed.", 2000});
-    return;
-  }
+  const typed::Duration dt_quantity = dt * mp_units::si::second;
+  const State x_next = predict_next_state(x_curr, dt_quantity);
+  const StateTransition a = create_state_transition_matrix(x_curr, dt_quantity);
+  const StateCovariance q = process_noise_covariance(proc_cov_yaw_d, proc_cov_vx_d, proc_cov_wz_d);
+  kalman_filter_.predict(x_next, a, q);
   ekf_dt_ = dt;
 }
 
@@ -562,10 +587,8 @@ bool EKFLocalizer::measurement_update_pose(
          pose.header.frame_id, params_.pose_frame_id),
        2000});
   }
-  const Eigen::MatrixXd x_curr = kalman_filter_.getLatestX();
-  DEBUG_PRINT_MAT(x_curr.transpose());
-
-  constexpr int dim_y = 3;  // pos_x, pos_y, yaw, depending on Pose output
+  const State x_curr = kalman_filter_.x();
+  DEBUG_PRINT_MAT(x_curr);
 
   /* Calculate delay step */
   const double stamp_sec = pose.header.stamp.sec + pose.header.stamp.nanosec * 1e-9;
@@ -595,13 +618,13 @@ bool EKFLocalizer::measurement_update_pose(
     offset the yaw angle so that the difference from the yaw angle that ekf holds internally
     is less than 2 pi. */
   double yaw = tf2::getYaw(pose.pose.pose.orientation);
-  const double ekf_yaw = kalman_filter_.getXelement(delay_step * dim_x_ + IDX::YAW);
+  const double ekf_yaw = typed::get<IDX::YAW>(kalman_filter_.x(delay_step));
   const double yaw_error = normalize_yaw(yaw - ekf_yaw);  // normalize the error not to exceed 2 pi
   yaw = yaw_error + ekf_yaw;
 
   /* Set measurement matrix */
-  Eigen::MatrixXd y(dim_y, 1);
-  y << pose.pose.pose.position.x, pose.pose.pose.position.y, yaw;
+  const PoseMeasurement y =
+    typed::from_values<PoseMeasurement>(pose.pose.pose.position.x, pose.pose.pose.position.y, yaw);
 
   if (has_nan(y) || has_inf(y)) {
     warnings_out.push_back(
@@ -611,11 +634,10 @@ bool EKFLocalizer::measurement_update_pose(
   }
 
   /* Gate */
-  const Eigen::Vector3d y_ekf(
-    kalman_filter_.getXelement(delay_step * dim_x_ + IDX::X),
-    kalman_filter_.getXelement(delay_step * dim_x_ + IDX::Y), ekf_yaw);
-  const Eigen::MatrixXd p_curr = kalman_filter_.getLatestP();
-  const Eigen::MatrixXd p_y = p_curr.block(0, 0, dim_y, dim_y);
+  const PoseMeasurement y_ekf = typed::from_values<PoseMeasurement>(
+    typed::get<IDX::X>(kalman_filter_.x(delay_step)),
+    typed::get<IDX::Y>(kalman_filter_.x(delay_step)), ekf_yaw);
+  const auto p_y = typed::diagonal_block<PoseMeasurementCovariance, IDX::X>(kalman_filter_.p());
 
   const double distance = mahalanobis(y_ekf, y, p_y);
   pose_diag_info.mahalanobis_distance = std::max(distance, pose_diag_info.mahalanobis_distance);
@@ -628,15 +650,15 @@ bool EKFLocalizer::measurement_update_pose(
     return false;
   }
 
-  DEBUG_PRINT_MAT(y.transpose());
-  DEBUG_PRINT_MAT(y_ekf.transpose());
-  DEBUG_PRINT_MAT((y - y_ekf).transpose());
+  DEBUG_PRINT_MAT(y);
+  DEBUG_PRINT_MAT(y_ekf);
+  DEBUG_PRINT_MAT(decltype(y){y - y_ekf});
 
-  const Eigen::Matrix<double, 3, 6> c = pose_measurement_matrix();
-  const Eigen::Matrix3d r =
+  const PoseMeasurementMatrix c = pose_measurement_matrix();
+  const PoseMeasurementCovariance r =
     pose_measurement_covariance(pose.pose.covariance, params_.pose_smoothing_steps);
 
-  if (!kalman_filter_.updateWithDelay(y, c, r, static_cast<int>(delay_step))) {
+  if (!kalman_filter_.update(y, c, r, delay_step)) {
     warnings_out.push_back({"Kalman filter update failed. Ignore the measurement data.", 2000});
     return false;
   }
@@ -648,9 +670,9 @@ bool EKFLocalizer::measurement_update_pose(
   update_simple_1d_filters(pose_with_rph_delay_compensation, params_.pose_smoothing_steps);
 
   // debug
-  const Eigen::MatrixXd x_result = kalman_filter_.getLatestX();
-  DEBUG_PRINT_MAT(x_result.transpose());
-  DEBUG_PRINT_MAT((x_result - x_curr).transpose());
+  const State x_result = kalman_filter_.x();
+  DEBUG_PRINT_MAT(x_result);
+  DEBUG_PRINT_MAT(State{x_result - x_curr});
 
   return true;
 }
@@ -689,7 +711,7 @@ geometry_msgs::msg::PoseWithCovarianceStamped EKFLocalizer::compensate_rph_with_
   pose_with_delay.pose.pose.orientation.w = curr_orientation.w();
 
   const auto rpy = autoware_utils_geometry::get_rpy(pose_with_delay.pose.pose.orientation);
-  const double delta_z = kalman_filter_.getXelement(IDX::VX) * delay_time * std::sin(-rpy.y);
+  const double delta_z = typed::get<IDX::VX>(kalman_filter_.x()) * delay_time * std::sin(-rpy.y);
   pose_with_delay.pose.pose.position.z += delta_z;
 
   return pose_with_delay;
@@ -705,10 +727,8 @@ bool EKFLocalizer::measurement_update_twist(
 
   last_angular_velocity_ = tf2::Vector3(0.0, 0.0, 0.0);
 
-  const Eigen::MatrixXd x_curr = kalman_filter_.getLatestX();
-  DEBUG_PRINT_MAT(x_curr.transpose());
-
-  constexpr int dim_y = 2;  // vx, wz
+  const State x_curr = kalman_filter_.x();
+  DEBUG_PRINT_MAT(x_curr);
 
   /* Calculate delay step */
   const double stamp_sec = twist.header.stamp.sec + twist.header.stamp.nanosec * 1e-9;
@@ -734,8 +754,8 @@ bool EKFLocalizer::measurement_update_twist(
   }
 
   /* Set measurement matrix */
-  Eigen::MatrixXd y(dim_y, 1);
-  y << twist.twist.twist.linear.x, twist.twist.twist.angular.z;
+  const TwistMeasurement y =
+    typed::from_values<TwistMeasurement>(twist.twist.twist.linear.x, twist.twist.twist.angular.z);
 
   if (has_nan(y) || has_inf(y)) {
     warnings_out.push_back(
@@ -744,11 +764,10 @@ bool EKFLocalizer::measurement_update_twist(
     return false;
   }
 
-  const Eigen::Vector2d y_ekf(
-    kalman_filter_.getXelement(delay_step * dim_x_ + IDX::VX),
-    kalman_filter_.getXelement(delay_step * dim_x_ + IDX::WZ));
-  const Eigen::MatrixXd p_curr = kalman_filter_.getLatestP();
-  const Eigen::MatrixXd p_y = p_curr.block(4, 4, dim_y, dim_y);
+  const TwistMeasurement y_ekf = typed::from_values<TwistMeasurement>(
+    typed::get<IDX::VX>(kalman_filter_.x(delay_step)),
+    typed::get<IDX::WZ>(kalman_filter_.x(delay_step)));
+  const auto p_y = typed::diagonal_block<TwistMeasurementCovariance, IDX::VX>(kalman_filter_.p());
 
   const double distance = mahalanobis(y_ekf, y, p_y);
   twist_diag_info.mahalanobis_distance = std::max(distance, twist_diag_info.mahalanobis_distance);
@@ -761,15 +780,15 @@ bool EKFLocalizer::measurement_update_twist(
     return false;
   }
 
-  DEBUG_PRINT_MAT(y.transpose());
-  DEBUG_PRINT_MAT(y_ekf.transpose());
-  DEBUG_PRINT_MAT((y - y_ekf).transpose());
+  DEBUG_PRINT_MAT(y);
+  DEBUG_PRINT_MAT(y_ekf);
+  DEBUG_PRINT_MAT(decltype(y){y - y_ekf});
 
-  const Eigen::Matrix<double, 2, 6> c = twist_measurement_matrix();
-  const Eigen::Matrix2d r =
+  const TwistMeasurementMatrix c = twist_measurement_matrix();
+  const TwistMeasurementCovariance r =
     twist_measurement_covariance(twist.twist.covariance, params_.twist_smoothing_steps);
 
-  if (!kalman_filter_.updateWithDelay(y, c, r, static_cast<int>(delay_step))) {
+  if (!kalman_filter_.update(y, c, r, delay_step)) {
     warnings_out.push_back({"Kalman filter update failed. Ignore the measurement data.", 2000});
     return false;
   }
@@ -778,9 +797,9 @@ bool EKFLocalizer::measurement_update_twist(
     twist.twist.twist.angular.x, twist.twist.twist.angular.y, twist.twist.twist.angular.z);
 
   // debug
-  const Eigen::MatrixXd x_result = kalman_filter_.getLatestX();
-  DEBUG_PRINT_MAT(x_result.transpose());
-  DEBUG_PRINT_MAT((x_result - x_curr).transpose());
+  const State x_result = kalman_filter_.x();
+  DEBUG_PRINT_MAT(x_result);
+  DEBUG_PRINT_MAT(State{x_result - x_curr});
 
   return true;
 }

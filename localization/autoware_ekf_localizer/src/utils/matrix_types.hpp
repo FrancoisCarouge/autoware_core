@@ -11,18 +11,27 @@
 // WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 // See the License for the specific language governing permissions and
 // limitations under the License.
-
 #ifndef UTILS__MATRIX_TYPES_HPP_
 #define UTILS__MATRIX_TYPES_HPP_
 
-#include <Eigen/Core>
+#include "utils/typed_linear_algebra.hpp"
 
 namespace autoware::ekf_localizer
 {
+// The state: x, y [m], yaw, yaw bias [rad], vx [m/s], wz [rad/s] (IDX)
+using State =
+  typed::Vector<typed::Length, typed::Length, typed::Angle, typed::Angle, typed::Speed,
+                typed::AngularSpeed>;
+using StateCovariance = typed::Matrix<State, State>;
+using StateTransition = typed::Jacobian<State, State>;
 
-using Vector6d = Eigen::Matrix<double, 6, 1>;
-using Matrix6d = Eigen::Matrix<double, 6, 6>;
-
+// The pose measurement: x, y [m], yaw [rad]; the twist measurement: vx [m/s], wz [rad/s]
+using PoseMeasurement = typed::Vector<typed::Length, typed::Length, typed::Angle>;
+using PoseMeasurementCovariance = typed::Matrix<PoseMeasurement, PoseMeasurement>;
+using PoseMeasurementMatrix = typed::Jacobian<PoseMeasurement, State>;
+using TwistMeasurement = typed::Vector<typed::Speed, typed::AngularSpeed>;
+using TwistMeasurementCovariance = typed::Matrix<TwistMeasurement, TwistMeasurement>;
+using TwistMeasurementMatrix = typed::Jacobian<TwistMeasurement, State>;
 }  // namespace autoware::ekf_localizer
 
 #endif  // UTILS__MATRIX_TYPES_HPP_

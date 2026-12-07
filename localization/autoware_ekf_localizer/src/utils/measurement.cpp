@@ -21,42 +21,52 @@
 namespace autoware::ekf_localizer
 {
 
-Eigen::Matrix<double, 3, 6> pose_measurement_matrix()
+PoseMeasurementMatrix pose_measurement_matrix()
 {
-  Eigen::Matrix<double, 3, 6> c = Eigen::Matrix<double, 3, 6>::Zero();
-  c(0, IDX::X) = 1.0;    // for pos x
-  c(1, IDX::Y) = 1.0;    // for pos y
-  c(2, IDX::YAW) = 1.0;  // for yaw
+  PoseMeasurementMatrix c{};
+  typed::set<0, IDX::X>(c, 1.0);    // for pos x
+  typed::set<1, IDX::Y>(c, 1.0);    // for pos y
+  typed::set<2, IDX::YAW>(c, 1.0);  // for yaw
   return c;
 }
 
-Eigen::Matrix<double, 2, 6> twist_measurement_matrix()
+TwistMeasurementMatrix twist_measurement_matrix()
 {
-  Eigen::Matrix<double, 2, 6> c = Eigen::Matrix<double, 2, 6>::Zero();
-  c(0, IDX::VX) = 1.0;  // for vx
-  c(1, IDX::WZ) = 1.0;  // for wz
+  TwistMeasurementMatrix c{};
+  typed::set<0, IDX::VX>(c, 1.0);  // for vx
+  typed::set<1, IDX::WZ>(c, 1.0);  // for wz
   return c;
 }
 
-Eigen::Matrix3d pose_measurement_covariance(
+PoseMeasurementCovariance pose_measurement_covariance(
   const std::array<double, 36ul> & covariance, const size_t smoothing_step)
 {
-  Eigen::Matrix3d r;
   using COV_IDX = autoware_utils_geometry::xyzrpy_covariance_index::XYZRPY_COV_IDX;
-  r << covariance.at(COV_IDX::X_X), covariance.at(COV_IDX::X_Y), covariance.at(COV_IDX::X_YAW),
-    covariance.at(COV_IDX::Y_X), covariance.at(COV_IDX::Y_Y), covariance.at(COV_IDX::Y_YAW),
-    covariance.at(COV_IDX::YAW_X), covariance.at(COV_IDX::YAW_Y), covariance.at(COV_IDX::YAW_YAW);
-  return r * static_cast<double>(smoothing_step);
+  const double scale = static_cast<double>(smoothing_step);
+  PoseMeasurementCovariance r;
+  typed::set<0, 0>(r, covariance.at(COV_IDX::X_X) * scale);
+  typed::set<0, 1>(r, covariance.at(COV_IDX::X_Y) * scale);
+  typed::set<0, 2>(r, covariance.at(COV_IDX::X_YAW) * scale);
+  typed::set<1, 0>(r, covariance.at(COV_IDX::Y_X) * scale);
+  typed::set<1, 1>(r, covariance.at(COV_IDX::Y_Y) * scale);
+  typed::set<1, 2>(r, covariance.at(COV_IDX::Y_YAW) * scale);
+  typed::set<2, 0>(r, covariance.at(COV_IDX::YAW_X) * scale);
+  typed::set<2, 1>(r, covariance.at(COV_IDX::YAW_Y) * scale);
+  typed::set<2, 2>(r, covariance.at(COV_IDX::YAW_YAW) * scale);
+  return r;
 }
 
-Eigen::Matrix2d twist_measurement_covariance(
+TwistMeasurementCovariance twist_measurement_covariance(
   const std::array<double, 36ul> & covariance, const size_t smoothing_step)
 {
-  Eigen::Matrix2d r;
   using COV_IDX = autoware_utils_geometry::xyzrpy_covariance_index::XYZRPY_COV_IDX;
-  r << covariance.at(COV_IDX::X_X), covariance.at(COV_IDX::X_YAW), covariance.at(COV_IDX::YAW_X),
-    covariance.at(COV_IDX::YAW_YAW);
-  return r * static_cast<double>(smoothing_step);
+  const double scale = static_cast<double>(smoothing_step);
+  TwistMeasurementCovariance r;
+  typed::set<0, 0>(r, covariance.at(COV_IDX::X_X) * scale);
+  typed::set<0, 1>(r, covariance.at(COV_IDX::X_YAW) * scale);
+  typed::set<1, 0>(r, covariance.at(COV_IDX::YAW_X) * scale);
+  typed::set<1, 1>(r, covariance.at(COV_IDX::YAW_YAW) * scale);
+  return r;
 }
 
 }  // namespace autoware::ekf_localizer

@@ -16,23 +16,40 @@
 
 #include <gtest/gtest.h>
 
+#include <cstddef>
+#include <vector>
+
 namespace autoware::ekf_localizer
 {
 
+namespace
+{
+// The numerical values of a typed matrix, row by row, each in its own unit
+template <typename Typed>
+std::vector<double> values(const Typed & m)
+{
+  std::vector<double> result;
+  for (std::size_t i = 0; i < Typed::rows; ++i) {
+    for (std::size_t j = 0; j < Typed::columns; ++j) {
+      result.push_back(typed::value_at(m, i, j));
+    }
+  }
+  return result;
+}
+}  // namespace
+
 TEST(Measurement, pose_measurement_matrix)
 {
-  const Eigen::Matrix<double, 3, 6> m = pose_measurement_matrix();
-  Eigen::Matrix<double, 3, 6> expected;
-  expected << 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0;
-  EXPECT_EQ((m - expected).norm(), 0);
+  const PoseMeasurementMatrix m = pose_measurement_matrix();
+  const std::vector<double> expected{1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0};
+  EXPECT_EQ(values(m), expected);
 }
 
 TEST(Measurement, twist_measurement_matrix)
 {
-  const Eigen::Matrix<double, 2, 6> m = twist_measurement_matrix();
-  Eigen::Matrix<double, 2, 6> expected;
-  expected << 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1;
-  EXPECT_EQ((m - expected).norm(), 0);
+  const TwistMeasurementMatrix m = twist_measurement_matrix();
+  const std::vector<double> expected{0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1};
+  EXPECT_EQ(values(m), expected);
 }
 
 TEST(Measurement, pose_measurement_covariance)
@@ -42,20 +59,19 @@ TEST(Measurement, pose_measurement_covariance)
                                                0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                0, 0, 0, 0, 0, 0, 7, 8, 0, 0, 0, 9};
 
-    const Eigen::Matrix3d m = pose_measurement_covariance(covariance, 2);
+    const PoseMeasurementCovariance m = pose_measurement_covariance(covariance, 2);
 
-    Eigen::Matrix3d expected;
-    expected << 2, 4, 6, 8, 10, 12, 14, 16, 18;
+    const std::vector<double> expected{2, 4, 6, 8, 10, 12, 14, 16, 18};
 
-    EXPECT_EQ((m - expected).norm(), 0.);
+    EXPECT_EQ(values(m), expected);
   }
 
   {
     // Make sure that other elements are not changed
     std::array<double, 36> covariance{};
     covariance.fill(0);
-    const Eigen::Matrix3d m = pose_measurement_covariance(covariance, 2.);
-    EXPECT_EQ(m.norm(), 0);
+    const PoseMeasurementCovariance m = pose_measurement_covariance(covariance, 2.);
+    EXPECT_EQ(values(m), std::vector<double>(9, 0.));
   }
 }
 
@@ -66,20 +82,19 @@ TEST(Measurement, twist_measurement_covariance)
                                                0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                0, 0, 0, 0, 0, 0, 3, 0, 0, 0, 0, 4};
 
-    const Eigen::Matrix2d m = twist_measurement_covariance(covariance, 2);
+    const TwistMeasurementCovariance m = twist_measurement_covariance(covariance, 2);
 
-    Eigen::Matrix2d expected;
-    expected << 2, 4, 6, 8;
+    const std::vector<double> expected{2, 4, 6, 8};
 
-    EXPECT_EQ((m - expected).norm(), 0.);
+    EXPECT_EQ(values(m), expected);
   }
 
   {
     // Make sure that other elements are not changed
     std::array<double, 36> covariance{};
     covariance.fill(0);
-    const Eigen::Matrix2d m = twist_measurement_covariance(covariance, 2.);
-    EXPECT_EQ(m.norm(), 0);
+    const TwistMeasurementCovariance m = twist_measurement_covariance(covariance, 2.);
+    EXPECT_EQ(values(m), std::vector<double>(4, 0.));
   }
 }
 

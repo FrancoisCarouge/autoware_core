@@ -15,7 +15,7 @@
 #ifndef UTILS__SIMPLE_1D_FILTER_HPP_
 #define UTILS__SIMPLE_1D_FILTER_HPP_
 
-#include "utils/kalman_adapter.hpp"
+#include "utils/typed_linear_algebra.hpp"
 
 #include <fcarouge/kalman.hpp>
 

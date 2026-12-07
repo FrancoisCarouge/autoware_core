@@ -30,6 +30,7 @@
 #include <cmath>
 #include <limits>
 #include <memory>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -163,20 +164,15 @@ TEST(TestEKFLocalizer, FindClosestDelayTimeIndex)
   EXPECT_EQ(ekf_localizer->find_closest_delay_time_index(beyond), params.extend_state_step);
 }
 
-// Degenerate configuration: extend_state_step == 0 leaves accumulated_delay_times_ empty.
-// find_closest_delay_time_index() must not dereference .back() on the empty table; it returns the
-// safe index 0 (== size()) for any target instead of crashing. The default of 50 must NOT mask
-// this, so the test sets extend_state_step to 0 explicitly.
-TEST(TestEKFLocalizer, FindClosestDelayTimeIndexEmptyTable)
+// The delay steps are fixed at compile time: any other extend_state_step, such as the degenerate 0
+// that would leave accumulated_delay_times_ empty, is rejected at construction.
+TEST(TestEKFLocalizer, RejectsOtherDelaySteps)
 {
-  HyperParameters params = make_params();
-  params.extend_state_step = 0;
-  auto ekf_localizer = make_ekf_localizer(params);
-
-  EXPECT_EQ(ekf_localizer->find_closest_delay_time_index(-1.0), 0u);
-  EXPECT_EQ(ekf_localizer->find_closest_delay_time_index(0.0), 0u);
-  EXPECT_EQ(ekf_localizer->find_closest_delay_time_index(1.0), 0u);
-  EXPECT_EQ(ekf_localizer->find_closest_delay_time_index(1.0e15), 0u);
+  for (const size_t steps : {size_t{0}, size_t{4}, EKFLocalizer::extend_state_steps + 1}) {
+    HyperParameters params = make_params();
+    params.extend_state_step = steps;
+    EXPECT_THROW(static_cast<void>(make_ekf_localizer(params)), std::invalid_argument);
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -185,7 +181,6 @@ TEST(TestEKFLocalizer, FindClosestDelayTimeIndexEmptyTable)
 TEST(TestEKFLocalizer, AccumulateDelayTime)
 {
   HyperParameters params = make_params();
-  params.extend_state_step = 4;
   auto ekf_localizer = make_ekf_localizer(params);
 
   // Initial table is filled with 1.0E15. find_closest_delay_time_index uses the table directly,
@@ -202,7 +197,7 @@ TEST(TestEKFLocalizer, AccumulateDelayTime)
   // Now table[0] = 0, table[1] = dt, table[2..] huge. A target at dt snaps to index 1.
   EXPECT_EQ(ekf_localizer->find_closest_delay_time_index(dt), 1u);
 
-  // Third accumulation: table[0]=0, table[1]=dt, table[2]=2*dt, table[3] huge.
+  // Third accumulation: table[0]=0, table[1]=dt, table[2]=2*dt, table[3..] huge.
   ekf_localizer->accumulate_delay_time(dt);
   EXPECT_EQ(ekf_localizer->find_closest_delay_time_index(2.0 * dt), 2u);
 

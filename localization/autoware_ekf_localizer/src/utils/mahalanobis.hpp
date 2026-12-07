@@ -15,16 +15,22 @@
 #ifndef UTILS__MAHALANOBIS_HPP_
 #define UTILS__MAHALANOBIS_HPP_
 
-#include <Eigen/Core>
-#include <Eigen/Dense>
+#include "matrix_types.hpp"
 
 namespace autoware::ekf_localizer
 {
 
+// The distance between two measurements of covariance C, dimensionless: defined
+// for the pose and the twist measurements
+template <typename Measurement>
 double squared_mahalanobis(
-  const Eigen::VectorXd & x, const Eigen::VectorXd & y, const Eigen::MatrixXd & C);
+  const Measurement & x, const Measurement & y,
+  const typed::Matrix<Measurement, Measurement> & C);
 
-double mahalanobis(const Eigen::VectorXd & x, const Eigen::VectorXd & y, const Eigen::MatrixXd & C);
+template <typename Measurement>
+double mahalanobis(
+  const Measurement & x, const Measurement & y,
+  const typed::Matrix<Measurement, Measurement> & C);
 
 }  // namespace autoware::ekf_localizer
 

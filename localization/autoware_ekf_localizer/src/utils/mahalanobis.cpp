@@ -14,19 +14,34 @@
 
 #include "mahalanobis.hpp"
 
+#include <cmath>
+
 namespace autoware::ekf_localizer
 {
 
+template <typename Measurement>
 double squared_mahalanobis(
-  const Eigen::VectorXd & x, const Eigen::VectorXd & y, const Eigen::MatrixXd & C)
+  const Measurement & x, const Measurement & y, const typed::Matrix<Measurement, Measurement> & C)
 {
-  const Eigen::VectorXd d = x - y;
-  return d.dot(C.inverse() * d);
+  const Measurement d = x - y;
+  // d^T C^-1 d, of the units of d over themselves
+  return (typed::transposed(d) / C * d).template at<>().numerical_value_in(mp_units::one);
 }
 
-double mahalanobis(const Eigen::VectorXd & x, const Eigen::VectorXd & y, const Eigen::MatrixXd & C)
+template <typename Measurement>
+double mahalanobis(
+  const Measurement & x, const Measurement & y, const typed::Matrix<Measurement, Measurement> & C)
 {
   return std::sqrt(squared_mahalanobis(x, y, C));
 }
+
+template double squared_mahalanobis(
+  const PoseMeasurement &, const PoseMeasurement &, const PoseMeasurementCovariance &);
+template double squared_mahalanobis(
+  const TwistMeasurement &, const TwistMeasurement &, const TwistMeasurementCovariance &);
+template double mahalanobis(
+  const PoseMeasurement &, const PoseMeasurement &, const PoseMeasurementCovariance &);
+template double mahalanobis(
+  const TwistMeasurement &, const TwistMeasurement &, const TwistMeasurementCovariance &);
 
 }  // namespace autoware::ekf_localizer

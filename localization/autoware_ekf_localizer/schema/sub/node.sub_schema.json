@@ -22,8 +22,10 @@
         },
         "extend_state_step": {
           "type": "integer",
-          "description": "Max delay step which can be dealt with in EKF. Large number increases computational cost.",
-          "default": 50
+          "description": "Max delay step which can be dealt with in EKF. Fixed when the EKF is built: other values are rejected at start.",
+          "default": 50,
+          "minimum": 50,
+          "maximum": 50
         },
         "enable_yaw_bias_estimation": {
           "type": "boolean",

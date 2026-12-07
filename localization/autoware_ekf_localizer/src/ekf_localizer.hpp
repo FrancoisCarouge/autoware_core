@@ -17,11 +17,11 @@
 
 #include "utils/aged_object_queue.hpp"
 #include "utils/hyper_parameters.hpp"
+#include "utils/matrix_types.hpp"
 #include "utils/simple_1d_filter.hpp"
 #include "utils/state_index.hpp"
+#include "utils/time_delay_filter.hpp"
 
-#include <autoware/kalman_filter/kalman_filter.hpp>
-#include <autoware/kalman_filter/time_delay_kalman_filter.hpp>
 #include <autoware_utils_system/stop_watch.hpp>
 #include <rclcpp/time.hpp>
 #include <tf2/utils.hpp>
@@ -46,7 +46,6 @@
 
 namespace autoware::ekf_localizer
 {
-using autoware::kalman_filter::TimeDelayKalmanFilter;
 
 struct EKFDiagnosticInfo
 {
@@ -106,6 +105,10 @@ public:
   using Pose = geometry_msgs::msg::PoseStamped;
   using Twist = geometry_msgs::msg::TwistStamped;
 
+  // The delay steps of the augmented state, fixed at compile time: the
+  // parameter extend_state_step must equal it
+  static constexpr std::size_t extend_state_steps{50};
+
   explicit EKFLocalizer(const HyperParameters & params);
 
   void initialize(
@@ -143,9 +146,8 @@ private:
   void update_simple_1d_filters(
     const geometry_msgs::msg::PoseWithCovarianceStamped & pose, const size_t smoothing_step);
 
-  TimeDelayKalmanFilter kalman_filter_;
+  TimeDelayFilter<State, extend_state_steps> kalman_filter_;
 
-  const int dim_x_;
   std::vector<double> accumulated_delay_times_;
   const HyperParameters params_;
 

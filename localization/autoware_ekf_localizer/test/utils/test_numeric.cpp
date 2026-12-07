@@ -12,9 +12,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+#include "utils/matrix_types.hpp"
 #include "utils/numeric.hpp"
-
-#include <Eigen/Core>
 
 #include <gtest/gtest.h>
 
@@ -25,30 +24,26 @@ namespace autoware::ekf_localizer
 
 TEST(Numeric, has_nan)
 {
-  const Eigen::VectorXd empty(0);
   const double inf = std::numeric_limits<double>::infinity();
   const double nan = std::nan("");
 
-  EXPECT_FALSE(has_nan(empty));
-  EXPECT_FALSE(has_nan(Eigen::Vector3d(0., 0., 1.)));
-  EXPECT_FALSE(has_nan(Eigen::Vector3d(1e16, 0., 1.)));
-  EXPECT_FALSE(has_nan(Eigen::Vector3d(0., 1., inf)));
+  EXPECT_FALSE(has_nan(typed::from_values<PoseMeasurement>(0., 0., 1.)));
+  EXPECT_FALSE(has_nan(typed::from_values<PoseMeasurement>(1e16, 0., 1.)));
+  EXPECT_FALSE(has_nan(typed::from_values<PoseMeasurement>(0., 1., inf)));
 
-  EXPECT_TRUE(has_nan(Eigen::Vector3d(nan, 1., 0.)));
+  EXPECT_TRUE(has_nan(typed::from_values<PoseMeasurement>(nan, 1., 0.)));
 }
 
 TEST(Numeric, has_inf)
 {
-  const Eigen::VectorXd empty(0);
   const double inf = std::numeric_limits<double>::infinity();
   const double nan = std::nan("");
 
-  EXPECT_FALSE(has_inf(empty));
-  EXPECT_FALSE(has_inf(Eigen::Vector3d(0., 0., 1.)));
-  EXPECT_FALSE(has_inf(Eigen::Vector3d(1e16, 0., 1.)));
-  EXPECT_FALSE(has_inf(Eigen::Vector3d(nan, 1., 0.)));
+  EXPECT_FALSE(has_inf(typed::from_values<PoseMeasurement>(0., 0., 1.)));
+  EXPECT_FALSE(has_inf(typed::from_values<PoseMeasurement>(1e16, 0., 1.)));
+  EXPECT_FALSE(has_inf(typed::from_values<PoseMeasurement>(nan, 1., 0.)));
 
-  EXPECT_TRUE(has_inf(Eigen::Vector3d(0., 1., inf)));
+  EXPECT_TRUE(has_inf(typed::from_values<PoseMeasurement>(0., 1., inf)));
 }
 
 }  // namespace autoware::ekf_localizer
