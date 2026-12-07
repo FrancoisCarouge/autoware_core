@@ -17,9 +17,7 @@ include_directories(
 
 ament_auto_add_library(${PROJECT_NAME} SHARED
   src/kalman_filter.cpp
-  src/time_delay_kalman_filter.cpp
   include/autoware/kalman_filter/kalman_filter.hpp
-  include/autoware/kalman_filter/time_delay_kalman_filter.hpp
 )
 
 if(BUILD_TESTING)
